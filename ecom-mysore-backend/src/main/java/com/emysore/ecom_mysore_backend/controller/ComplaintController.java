@@ -21,13 +21,11 @@ public class ComplaintController {
     @Autowired
     private FileStorageService fileStorageService;
 
-    // JSON-only endpoint
     @PostMapping
     public Complaint registerComplaint(@RequestBody Complaint complaint) {
         return complaintService.createComplaint(complaint);
     }
 
-    // Multipart endpoint for frontend form with optional image
     @PostMapping("/with-image")
     public Complaint registerComplaintWithImage(
             @RequestParam("title") String title,

@@ -25,10 +25,14 @@ public class Complaint {
     private LocalDateTime updatedAt = LocalDateTime.now();
     private LocalDateTime deadline;
 
-    // New fields
     private Long userId;
     private boolean escalated = false;
     private String sentiment;
     private Double confidenceScore;
     private String remarks;
+
+    // 🔹 New fields for AI v4
+    private Double priorityScore;
+    private Boolean shouldEscalate;
+    private String autoResponse;
 }
