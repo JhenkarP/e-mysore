@@ -1,9 +1,18 @@
-#main.py
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from transformers import pipeline
 
+
 app = FastAPI(title="E-Mysore AI Complaint Intelligence v5")
+
+# Enable CORS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 print("🚀 Loading AI models... please wait")
 context_model = pipeline("zero-shot-classification", model="MoritzLaurer/deberta-v3-large-zeroshot-v2.0")
@@ -21,10 +30,13 @@ CATEGORIES = [
     "Garbage",
     "Others"
 ]
+
 URGENCY_LABELS = ["Immediate", "Short-term", "Standard"]
+
 
 class ComplaintInput(BaseModel):
     text: str
+
 
 @app.post("/predict")
 def predict_complaint(input: ComplaintInput):
@@ -49,7 +61,7 @@ def predict_complaint(input: ComplaintInput):
 
     text_lower = text.lower()
 
-    # --- Keyword-based urgency correction ---
+    # Keyword-based urgency correction
     if any(word in text_lower for word in ["fire", "accident", "injury", "flood", "leakage", "collapse", "electrocution"]):
         urgency = "Immediate"
         urg_conf = max(urg_conf, 0.95)
@@ -57,13 +69,11 @@ def predict_complaint(input: ComplaintInput):
         urgency = "Short-term"
         urg_conf = max(urg_conf, 0.8)
 
-    # --- Category-based urgency adjustment ---
     if category.lower() in ["electricity", "public safety"]:
         urgency = "Immediate"
     elif category.lower() in ["waste management", "drainage", "water supply", "sewage"]:
         urgency = "Short-term"
 
-    # --- Emotion-sensitive deadline logic ---
     if sentiment in ["anger", "fear"]:
         suggested_days = 1
     elif sentiment in ["disgust", "sadness"]:
@@ -72,7 +82,7 @@ def predict_complaint(input: ComplaintInput):
         deadline_map = {"Immediate": 1, "Short-term": 3, "Standard": 7}
         suggested_days = deadline_map.get(urgency, 7)
 
-    # --- Priority scoring logic ---
+    # Priority score
     urgency_map_num = {"Immediate": 1.0, "Short-term": 0.7, "Standard": 0.4}
     emotion_map_num = {
         "anger": 1.0, "fear": 1.0, "disgust": 0.8, "sadness": 0.8,
@@ -83,12 +93,10 @@ def predict_complaint(input: ComplaintInput):
     emotion_factor = emotion_map_num.get(sentiment, 0.5)
     priority_score = round((0.5 * urgency_factor) + (0.3 * emotion_factor) + (0.2 * urg_conf), 3)
 
-    # --- Escalation logic ---
-    should_escalate = False
-    if sentiment in ["anger", "fear"] or priority_score > 0.85:
-        should_escalate = True
+    # Escalation logic
+    should_escalate = sentiment in ["anger", "fear"] or priority_score > 0.85
 
-    # --- Emotion-based auto response ---
+    # Auto responses
     auto_responses = {
         "anger": "We understand your frustration and have prioritized your issue for immediate review.",
         "fear": "Your concern has been noted and forwarded urgently for safety action.",
@@ -97,9 +105,9 @@ def predict_complaint(input: ComplaintInput):
         "neutral": "Thank you for reporting. Your complaint has been recorded.",
         "joy": "Glad to see your positive feedback. We’ll continue improving!"
     }
+
     auto_response = auto_responses.get(sentiment, "Your complaint has been recorded.")
 
-    # --- Final response ---
     return {
         "predicted_category": category,
         "category_confidence": cat_conf,

@@ -16,7 +16,7 @@ public class AIService {
 
     public AIService(@Value("${ai.service.url}") String aiUrl) {
         this.restTemplate = new RestTemplate();
-        this.aiUrl = aiUrl;
+        this.aiUrl = aiUrl.endsWith("/predict") ? aiUrl : aiUrl + "/predict";
     }
 
     public PredictResponse predict(String text) {
@@ -30,16 +30,23 @@ public class AIService {
 
         try {
             ResponseEntity<PredictResponse> response = restTemplate.postForEntity(aiUrl, entity, PredictResponse.class);
+
             return response.getBody();
+
         } catch (Exception e) {
             System.err.println("AI Service Error: " + e.getMessage());
-            // fallback to default neutral prediction
+
+            // SAFE FALLBACK
             PredictResponse fallback = new PredictResponse();
             fallback.setPredictedCategory("General");
             fallback.setUrgency("Standard");
             fallback.setSentiment("neutral");
-            fallback.setConfidenceScore(0.0);
+            fallback.setEmotionConfidence(0.0); // FIXED
             fallback.setSuggestedDeadlineDays(7);
+            fallback.setPriorityScore(0.3);
+            fallback.setShouldEscalate(false);
+            fallback.setAutoResponse("Your complaint has been recorded.");
+
             return fallback;
         }
     }
