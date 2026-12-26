@@ -1,19 +1,23 @@
-//SideQuest\E-Mysore\e-mysore-frontend\src\components\ProtectedRoute.jsx
+// src/components/ProtectedRoute.jsx
 import React from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 
 export default function ProtectedRoute({ children, requireRole }) {
   const token = localStorage.getItem("emysore_token");
-  const role = localStorage.getItem("emysore_role");
+  const role = localStorage.getItem("emysore_role")?.toUpperCase();
+  const location = useLocation();
 
+  // No token → redirect to correct login page
   if (!token) {
- 
+    if (location.pathname.startsWith("/admin")) {
+      return <Navigate to="/admin/login" replace />;
+    }
     return <Navigate to="/login" replace />;
   }
 
-  if (requireRole && role !== requireRole) {
-   
-    return <Navigate to="/login" replace />;
+  // Wrong role → deny access
+  if (requireRole && role !== requireRole.toUpperCase()) {
+    return <Navigate to="/no-access" replace />;
   }
 
   return children;

@@ -1,189 +1,420 @@
-//SideQuest\E-Mysore\e-mysore-frontend\src\components\ComplaintForm.jsx
 import React, { useState } from "react";
-import axios from "axios";
-import "./ComplaintForm.css";
+import { useNavigate } from "react-router-dom";
 
-const ComplaintForm = () => {
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [category, setCategory] = useState("Roads");
-  const [location, setLocation] = useState("");
+export default function ComplaintForm() {
+  const navigate = useNavigate();
+  const [formData, setFormData] = useState({
+    title: "",
+    description: "",
+    category: "Roads",
+    location: ""
+  });
   const [image, setImage] = useState(null);
+  const [imagePreview, setImagePreview] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const [error, setError] = useState(null);
+  const [message, setMessage] = useState(null);
+  const [isError, setIsError] = useState(false);
+
+  const handleChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value
+    });
+  };
 
   const handleImageChange = (e) => {
     const file = e.target.files[0];
-    setImage(file);
+    if (file) {
+      setImage(file);
+      setImagePreview(URL.createObjectURL(file));
+    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    setError(null);
-    setSuccess(false);
+    setMessage(null);
+    setIsError(false);
+
+    // Check authentication
+    const userId = localStorage.getItem("emysore_user_id");
+    const token = localStorage.getItem("emysore_token");
+
+    console.log("=== Authentication Check ===");
+    console.log("UserId:", userId);
+    console.log("Token:", token ? "Present" : "Missing");
+
+    if (!token || !userId || userId === "undefined" || userId === "null") {
+      setIsError(true);
+      setMessage("⚠ Please login before submitting a complaint!");
+      setLoading(false);
+      setTimeout(() => navigate("/login"), 1500);
+      return;
+    }
 
     try {
-      const formData = new FormData();
-      formData.append("title", title);
-      formData.append("description", description);
-      formData.append("location", location);
-      formData.append("category", category);
+      // Create FormData object
+      const data = new FormData();
+      data.append("title", formData.title.trim());
+      data.append("description", formData.description.trim());
+      data.append("location", formData.location.trim());
+      data.append("category", formData.category);
+      data.append("userId", userId);
 
+      if (image) {
+        data.append("image", image);
+      }
 
-      // OPTIONAL — add userId if available
-      const userId = localStorage.getItem("emysore_user_id");
-      if (userId) formData.append("userId", userId);
+      console.log("=== Submitting Complaint ===");
+      console.log("Title:", formData.title);
+      console.log("Description:", formData.description);
+      console.log("Location:", formData.location);
+      console.log("Category:", formData.category);
+      console.log("UserId:", userId);
+      console.log("Has Image:", !!image);
 
-      if (image) formData.append("image", image);
+      const response = await fetch("http://localhost:8080/api/complaints/with-image", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`
+        },
+        body: data
+      });
 
-      const token = localStorage.getItem("emysore_token");
-      const headers = {};
-      if (token) headers["Authorization"] = `Bearer ${token}`;
+      console.log("Response Status:", response.status);
+      console.log("Response OK:", response.ok);
 
-      await axios.post(
-        "http://localhost:8080/api/complaints/with-image",
-        formData,
-        { headers }
-      );
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error("Error Response:", errorText);
+        throw new Error(errorText || `Server error: ${response.status}`);
+      }
 
-      setSuccess(true);
-      setTitle("");
-      setDescription("");
-      setCategory("Roads");
-      setLocation("");
+      const result = await response.json();
+      console.log("Success! Complaint Created:", result);
+
+      // Success - reset form
+      setFormData({
+        title: "",
+        description: "",
+        category: "Roads",
+        location: ""
+      });
       setImage(null);
+      setImagePreview(null);
 
-      setTimeout(() => setSuccess(false), 3000);
+      // Clear file input
+      const fileInput = document.querySelector('input[type="file"]');
+      if (fileInput) fileInput.value = "";
+
+      setMessage(`✓ Complaint submitted successfully! ID: ${result.id || "N/A"}`);
+      setIsError(false);
+
+      // Redirect to dashboard after 2 seconds
+      setTimeout(() => navigate("/dashboard"), 2000);
+
     } catch (err) {
-      console.error(err);
-      setError(err.response?.data?.error || "Failed to submit complaint. Please try again.");
+      console.error("Submission Error:", err);
+      setIsError(true);
+      setMessage(`✗ ${err.message || "Failed to submit complaint. Please try again."}`);
     } finally {
       setLoading(false);
     }
   };
 
+  const isFormValid = formData.title.trim() && 
+                      formData.description.trim() && 
+                      formData.location.trim();
+
   return (
-    <div className="ios-complaint-container">
-      <div className="complaint-header">
-        <h1>Register a Complaint</h1>
-        <p className="complaint-subtitle">Help us improve Mysore by reporting issues</p>
-      </div>
+    <div style={{
+      minHeight: "100vh",
+      background: "linear-gradient(135deg, #020617 0%, #0f172a 55%, #111827 100%)",
+      padding: "40px 20px"
+    }}>
+      <div style={{
+        maxWidth: "780px",
+        margin: "0 auto"
+      }}>
+        <h1 style={{
+          textAlign: "center",
+          fontSize: "38px",
+          fontWeight: "800",
+          marginBottom: "6px",
+          background: "linear-gradient(135deg,#f8fafc,#e2e8f0)",
+          WebkitBackgroundClip: "text",
+          WebkitTextFillColor: "transparent",
+          backgroundClip: "text"
+        }}>
+          Register a Complaint
+        </h1>
+        <p style={{
+          textAlign: "center",
+          fontSize: "16px",
+          color: "#94a3b8",
+          marginBottom: "30px"
+        }}>
+          Help us improve Mysore by reporting issues in your area
+        </p>
 
-      <form className="ios-complaint-form" onSubmit={handleSubmit}>
-        <div className="ios-form-group">
-          <label className="ios-label">Title</label>
-          <input
-            type="text"
-            className="ios-input"
-            placeholder="e.g. Pothole on MG Road"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            required
-          />
-        </div>
+        {message && (
+          <div style={{
+            padding: "15px",
+            borderRadius: "14px",
+            marginBottom: "22px",
+            textAlign: "center",
+            fontSize: "15px",
+            background: isError ? "rgba(239,68,68,.18)" : "rgba(16,185,129,.18)",
+            border: isError ? "1px solid rgba(239,68,68,.35)" : "1px solid rgba(16,185,129,.35)",
+            color: isError ? "#fecaca" : "#6ee7b7",
+            animation: "fadeIn 0.35s ease"
+          }}>
+            {message}
+          </div>
+        )}
 
-        <div className="ios-form-group">
-          <label className="ios-label">Description</label>
-          <textarea
-            className="ios-textarea"
-            placeholder="Describe the issue in detail..."
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            rows={5}
-            required
-          />
-        </div>
+        <div style={{
+          background: "rgba(15,23,42,.95)",
+          border: "1px solid rgba(148,163,184,.15)",
+          borderRadius: "26px",
+          padding: "36px 28px",
+          boxShadow: "0 35px 90px rgba(0,0,0,.55)",
+          backdropFilter: "blur(30px)"
+        }}>
+          <div style={{ marginBottom: "20px" }}>
+            <label style={{
+              fontSize: "14px",
+              fontWeight: "600",
+              marginBottom: "8px",
+              display: "block",
+              color: "#cbd5e1"
+            }}>
+              Title *
+            </label>
+            <input
+              type="text"
+              name="title"
+              placeholder="e.g. Pothole on MG Road"
+              value={formData.title}
+              onChange={handleChange}
+              required
+              disabled={loading}
+              style={{
+                width: "100%",
+                padding: "14px 16px",
+                borderRadius: "14px",
+                background: "rgba(30,41,59,.88)",
+                border: "2px solid rgba(51,65,85,.55)",
+                color: "#f8fafc",
+                fontSize: "15px",
+                boxSizing: "border-box",
+                opacity: loading ? 0.6 : 1
+              }}
+            />
+          </div>
 
-        {/* Category still exists but ONLY for UI display, backend ignores it */}
-        <div className="ios-form-group">
-          <label className="ios-label">Category</label>
-          <select
-            className="ios-select"
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            required
-          >
-            <option value="Roads">Roads & Pavements</option>
-            <option value="Water">Water Supply</option>
-            <option value="Waste">Waste Management</option>
-            <option value="Street Light">Street Lighting</option>
-            <option value="Drainage">Drainage</option>
-            <option value="Other">Other</option>
-          </select>
-        </div>
+          <div style={{ marginBottom: "20px" }}>
+            <label style={{
+              fontSize: "14px",
+              fontWeight: "600",
+              marginBottom: "8px",
+              display: "block",
+              color: "#cbd5e1"
+            }}>
+              Description *
+            </label>
+            <textarea
+              name="description"
+              placeholder="Describe the issue in detail..."
+              value={formData.description}
+              onChange={handleChange}
+              required
+              disabled={loading}
+              style={{
+                width: "100%",
+                padding: "14px 16px",
+                borderRadius: "14px",
+                background: "rgba(30,41,59,.88)",
+                border: "2px solid rgba(51,65,85,.55)",
+                color: "#f8fafc",
+                fontSize: "15px",
+                minHeight: "120px",
+                resize: "vertical",
+                boxSizing: "border-box",
+                fontFamily: "inherit",
+                opacity: loading ? 0.6 : 1
+              }}
+            />
+          </div>
 
-        <div className="ios-form-group">
-          <label className="ios-label">Location</label>
-          <input
-            type="text"
-            className="ios-input"
-            placeholder="e.g. 5th Cross, Mysore"
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-            required
-          />
-        </div>
+          <div style={{ marginBottom: "20px" }}>
+            <label style={{
+              fontSize: "14px",
+              fontWeight: "600",
+              marginBottom: "8px",
+              display: "block",
+              color: "#cbd5e1"
+            }}>
+              Category *
+            </label>
+            <select
+              name="category"
+              value={formData.category}
+              onChange={handleChange}
+              disabled={loading}
+              style={{
+                width: "100%",
+                padding: "14px 16px",
+                borderRadius: "14px",
+                background: "rgba(30,41,59,.88)",
+                border: "2px solid rgba(51,65,85,.55)",
+                color: "#f8fafc",
+                fontSize: "15px",
+                boxSizing: "border-box",
+                opacity: loading ? 0.6 : 1
+              }}
+            >
+              <option value="Roads">Roads & Pavements</option>
+              <option value="Water">Water Supply</option>
+              <option value="Waste">Waste Management</option>
+              <option value="Street Light">Street Lighting</option>
+              <option value="Drainage">Drainage</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
 
-        <div className="ios-form-group">
-          <label className="ios-label">Upload Image (optional)</label>
-          <div className="ios-file-input-wrapper">
+          <div style={{ marginBottom: "20px" }}>
+            <label style={{
+              fontSize: "14px",
+              fontWeight: "600",
+              marginBottom: "8px",
+              display: "block",
+              color: "#cbd5e1"
+            }}>
+              Location *
+            </label>
+            <input
+              type="text"
+              name="location"
+              placeholder="e.g. 5th Cross, Jayalakshmipuram, Mysore"
+              value={formData.location}
+              onChange={handleChange}
+              required
+              disabled={loading}
+              style={{
+                width: "100%",
+                padding: "14px 16px",
+                borderRadius: "14px",
+                background: "rgba(30,41,59,.88)",
+                border: "2px solid rgba(51,65,85,.55)",
+                color: "#f8fafc",
+                fontSize: "15px",
+                boxSizing: "border-box",
+                opacity: loading ? 0.6 : 1
+              }}
+            />
+          </div>
+
+          <div style={{ marginBottom: "20px" }}>
+            <label style={{
+              fontSize: "14px",
+              fontWeight: "600",
+              marginBottom: "8px",
+              display: "block",
+              color: "#cbd5e1"
+            }}>
+              Upload Image (Optional)
+            </label>
             <input
               type="file"
               accept="image/*"
               onChange={handleImageChange}
-              className="ios-file-input"
-              id="image-upload"
+              disabled={loading}
+              style={{
+                marginTop: "8px",
+                color: "#94a3b8",
+                fontSize: "14px",
+                opacity: loading ? 0.6 : 1
+              }}
             />
-            <label htmlFor="image-upload" className="ios-file-label">
-              <span className="file-icon">📷</span>
-              <span className="file-text">
-                {image ? `✓ ${image.name}` : "Choose image or drag here"}
-              </span>
-            </label>
+            {image && (
+              <div style={{ 
+                marginTop: "8px", 
+                fontSize: "13px", 
+                color: "#6ee7b7" 
+              }}>
+                Selected: {image.name} ({(image.size / 1024).toFixed(2)} KB)
+              </div>
+            )}
           </div>
 
-          {image && (
-            <div className="ios-image-preview">
+          {imagePreview && (
+            <div style={{ marginBottom: "20px" }}>
               <img
-                src={URL.createObjectURL(image)}
+                src={imagePreview}
                 alt="Preview"
-                className="preview-image"
+                style={{
+                  width: "100%",
+                  borderRadius: "14px",
+                  border: "2px solid rgba(16,185,129,.35)",
+                  maxHeight: "240px",
+                  objectFit: "cover",
+                  boxShadow: "0 12px 26px rgba(16,185,129,.35)"
+                }}
               />
-              <button
-                type="button"
-                className="remove-image-btn"
-                onClick={() => setImage(null)}
-              >
-                ✕
-              </button>
             </div>
           )}
+
+          <button
+            onClick={handleSubmit}
+            disabled={loading || !isFormValid}
+            style={{
+              width: "100%",
+              padding: "18px",
+              borderRadius: "16px",
+              fontSize: "17px",
+              fontWeight: "700",
+              background: loading || !isFormValid
+                ? "rgba(16,185,129,.4)" 
+                : "linear-gradient(135deg,#10b981,#059669)",
+              border: "none",
+              color: "white",
+              cursor: loading || !isFormValid 
+                ? "not-allowed" 
+                : "pointer",
+              marginTop: "10px",
+              transition: "all 0.3s ease"
+            }}
+          >
+            {loading ? (
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "10px" }}>
+                <span style={{
+                  display: "inline-block",
+                  width: "20px",
+                  height: "20px",
+                  border: "3px solid rgba(255,255,255,.30)",
+                  borderTopColor: "#fff",
+                  borderRadius: "50%",
+                  animation: "spin 0.8s linear infinite"
+                }} />
+                Submitting...
+              </div>
+            ) : (
+              "Submit Complaint"
+            )}
+          </button>
         </div>
+      </div>
 
-        {success && (
-          <div className="ios-success-message">
-            <span>✓</span> Complaint submitted successfully!
-          </div>
-        )}
-
-        {error && (
-          <div className="ios-error-message">
-            <span>⚠️</span> {error}
-          </div>
-        )}
-
-        <button
-          type="submit"
-          disabled={loading}
-          className="ios-button ios-button-primary ios-submit-btn"
-        >
-          {loading ? "Submitting..." : "Submit Complaint"}
-        </button>
-      </form>
+      <style>{`
+        @keyframes spin {
+          to { transform: rotate(360deg); }
+        }
+        @keyframes fadeIn {
+          from { opacity: 0; transform: translateY(-12px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+      `}</style>
     </div>
   );
-};
-
-export default ComplaintForm;
+}

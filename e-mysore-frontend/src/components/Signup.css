@@ -1,222 +1,182 @@
 /* SideQuest\E-Mysore\e-mysore-frontend\src\components\Signup.css */
-
-.ios-container {
+.signup-container {
   display: flex;
-  align-items: center;
   justify-content: center;
+  align-items: center;
   min-height: 100vh;
-  background: linear-gradient(135deg, #0071e3 0%, #0099ff 100%);
+  background: linear-gradient(135deg, #020617 0%, #0f172a 55%, #111827 100%);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: #e5e7eb;
   padding: 20px;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', sans-serif;
+  position: relative;
+  overflow: hidden;
 }
 
-.ios-signup-wrapper {
-  background: #ffffff;
-  border-radius: 20px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
-  padding: 40px 32px;
+.signup-container::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(34, 197, 94, 0.4), transparent);
+  animation: shimmer 3s infinite;
+}
+
+@keyframes shimmer {
+  0%, 100% { opacity: 0.4; transform: translateX(-100%); }
+  50% { opacity: 1; transform: translateX(100%); }
+}
+
+.signup-card {
   width: 100%;
-  max-width: 360px;
-  animation: slideUp 0.6s ease-out;
+  max-width: 420px;
+  background: rgba(15, 23, 42, 0.95);
+  border-radius: 24px;
+  padding: 48px 32px;
+  box-shadow: 
+    0 25px 60px rgba(0,0,0,0.45),
+    0 0 0 1px rgba(148,163,184,0.1);
+  backdrop-filter: blur(24px);
+  animation: fadeUp 0.6s cubic-bezier(0.4,0,0.2,1);
+  position: relative;
+  border: 1px solid rgba(148,163,184,0.15);
 }
 
-@keyframes slideUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.signup-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 24px;
+  padding: 2px;
+  background: linear-gradient(45deg, #3b82f6, #8b5cf6, #10b981, #f59e0b);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity .3s;
 }
 
-/* Header */
-.ios-header {
+.signup-card:hover::before {
+  opacity: 1;
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Inputs */
+.input-group {
+  margin-bottom: 28px;
+  position: relative;
+}
+
+.signup-input {
+  width: 100%;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1.5px solid rgba(148, 163, 184, 0.25);
+  color: #e5e7eb;
+  font-size: 15px;
+  box-sizing: border-box; /* prevents overflow */
+  transition: border-color .25s ease, box-shadow .25s ease;
+}
+
+.signup-input:focus {
+  outline: none;
+  border-color: #10b981;
+  box-shadow: 0 0 0 3px rgba(16,185,129,0.25);
+}
+
+.signup-input.error {
+  border-color: #f87171 !important;
+  box-shadow: 0 0 0 3px rgba(248,113,113,0.25) !important;
+}
+
+/* error text no push-down */
+.input-error {
+  position: absolute;
+  bottom: -18px;
+  left: 4px;
+  font-size: 12px;
+  color: #f87171;
+  pointer-events: none;
+}
+
+/* Success + Error Messages */
+.signup-message {
+  padding: 14px 16px;
+  border-radius: 12px;
+  font-size: 14px;
+  margin-bottom: 18px;
   text-align: center;
-  margin-bottom: 32px;
 }
 
-.ios-title {
-  font-size: 28px;
-  font-weight: 700;
-  color: #1a1a1a;
-  margin: 0 0 8px 0;
-  letter-spacing: -0.5px;
+.signup-success {
+  background: rgba(34,197,94,0.15);
+  border: 1px solid rgba(34,197,94,0.4);
+  color: #86efac;
 }
 
-.ios-subtitle {
-  font-size: 16px;
-  color: #666666;
-  margin: 0;
-  font-weight: 400;
-  line-height: 1.5;
+.signup-error {
+  background: rgba(248,113,113,0.15);
+  border: 1px solid rgba(248,113,113,0.35);
+  color: #fecaca;
 }
 
-/* Form */
-.ios-form {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+/* Button */
+.signup-btn {
+  width: 100%;
+  padding: 16px;
+  background: linear-gradient(135deg,#059669,#10b981,#047857);
+  color: #fff;
+  border: none;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: .3s;
+  position: relative;
+  overflow: hidden;
   margin-bottom: 24px;
 }
 
-.ios-input-group {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.ios-input {
-  padding: 14px 16px;
-  border: 1px solid #e0e0e0;
-  border-radius: 12px;
-  font-size: 16px;
-  font-family: inherit;
-  transition: all 0.3s ease;
-  background: #f9f9f9;
-  color: #1a1a1a;
-}
-
-.ios-input::placeholder {
-  color: #a0a0a0;
-  font-weight: 400;
-}
-
-.ios-input:focus {
-  outline: none;
-  border-color: #0071e3;
-  background: #ffffff;
-  box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.1);
-}
-
-.ios-input:hover {
-  border-color: #d0d0d0;
-}
-
-/* Error Message */
-.ios-error-message {
-  background: #fff3cd;
-  border: 1px solid #ffc107;
-  border-radius: 10px;
-  padding: 12px 14px;
-  font-size: 14px;
-  color: #856404;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  animation: shake 0.3s ease;
-}
-
-/* Success Message */
-.ios-success-message {
-  background: #d4edda;
-  border: 1px solid #28a745;
-  border-radius: 10px;
-  padding: 12px 14px;
-  font-size: 14px;
-  color: #155724;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  animation: slideDown 0.3s ease;
-}
-
-@keyframes slideDown {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-5px); }
-  75% { transform: translateX(5px); }
-}
-
-.ios-error-message span,
-.ios-success-message span {
-  font-size: 16px;
-}
-
-/* Buttons */
-.ios-button {
-  padding: 14px 20px;
-  border: none;
-  border-radius: 12px;
-  font-size: 16px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  letter-spacing: 0.3px;
-  text-transform: none;
-}
-
-.ios-button-primary {
-  background: linear-gradient(135deg, #0071e3 0%, #0099ff 100%);
-  color: #ffffff;
-  box-shadow: 0 4px 15px rgba(0, 113, 227, 0.3);
-}
-
-.ios-button-primary:hover:not(:disabled) {
+.signup-btn:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(0, 113, 227, 0.4);
+  box-shadow: 0 10px 25px rgba(16,185,129,0.4);
 }
 
-.ios-button-primary:active:not(:disabled) {
-  transform: translateY(0);
-}
-
-.ios-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+.signup-btn:disabled {
+  opacity: .6;
+  pointer-events: none;  /* ⚡ prevents blocking links */
 }
 
 /* Footer */
-.ios-footer {
+.signup-footer {
   text-align: center;
-  padding-top: 20px;
-  border-top: 1px solid #f0f0f0;
-}
-
-.ios-footer p {
-  margin: 0;
   font-size: 14px;
-  color: #666666;
+  color: #94a3b8;
+  position: relative;
+  z-index: 5; /* ⚡ ensures links clickable */
 }
 
-.ios-link {
-  color: #0071e3;
+.signup-link {
+  color: #60a5fa;
   text-decoration: none;
-  font-weight: 600;
-  transition: color 0.3s ease;
+  margin-left: 6px;
 }
 
-.ios-link:hover {
-  color: #0099ff;
+.signup-link:hover {
+  color: #93c5fd;
+  text-decoration: underline;
 }
 
-/* Responsive */
+/* Mobile */
 @media (max-width: 480px) {
-  .ios-signup-wrapper {
-    padding: 32px 24px;
-    border-radius: 16px;
-  }
-
-  .ios-title {
-    font-size: 24px;
-  }
-
-  .ios-subtitle {
-    font-size: 14px;
-  }
-
-  .ios-input {
-    font-size: 16px; /* Prevents zoom on mobile */
+  .signup-card {
+    padding: 40px 24px;
   }
 }

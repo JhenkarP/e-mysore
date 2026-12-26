@@ -85,10 +85,10 @@ public class ComplaintController {
         return "All complaints have been deleted successfully.";
     }
 
-}
+    @Data
+    public static class StatusUpdateRequest {
+        private String status;
+        private String remarks;
+    }
 
-@Data
-class StatusUpdateRequest {
-    private String status;
-    private String remarks;
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import "./AdminComplaints.css";
 
@@ -8,67 +8,63 @@ export default function AdminComplaints() {
   const [complaint, setComplaint] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [actionLoading, setActionLoading] = useState(false);
-  const [remarks, setRemarks] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("");
+  const [remarks, setRemarks] = useState("");
+  const [actionLoading, setActionLoading] = useState(false);
+  const statusOptions = [
+    "OPEN",
+    "IN_PROGRESS",
+    "RESOLVED",
+    "CLOSED"
+  ];
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    fetchComplaintDetails();
-  }, [id]);
-
-  const fetchComplaintDetails = async () => {
+  const fetchComplaint = useCallback(async () => {
     try {
       setLoading(true);
+      setError(null);
+
       const token = localStorage.getItem("emysore_token");
+      const headers = {
+        "Accept": "application/json",
+        ...(token && { "Authorization": `Bearer ${token}` })
+      };
 
-      const res = await fetch(`http://localhost:8080/api/complaints/${id}`, {
-        headers: {
-          Accept: "application/json",
-          Authorization: token ? `Bearer ${token}` : "",
-        },
-      });
+      const res = await fetch(`http://localhost:8080/api/complaints/${id}`, { headers });
 
-      if (!res.ok)
-        throw new Error(`Failed to fetch complaint: HTTP ${res.status}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
 
       const data = await res.json();
       setComplaint(data);
-      setSelectedStatus(data.status);
-      setError(null);
+      setSelectedStatus(data.status || "OPEN");
+
     } catch (e) {
       console.error("Error fetching complaint:", e);
       setError(e.message);
     } finally {
       setLoading(false);
     }
-  };
+  }, [id]);
 
-  // ⭐ NEW: toggle escalated state
+  useEffect(() => {
+    fetchComplaint();
+  }, [fetchComplaint]);
+
   const handleToggleEscalation = async () => {
+    if (!complaint) return;
     try {
       setActionLoading(true);
       const token = localStorage.getItem("emysore_token");
+      const headers = token ? { "Authorization": `Bearer ${token}` } : {};
 
-      const res = await fetch(
-        `http://localhost:8080/api/complaints/${id}/toggle-escalation`,
-        {
-          method: "PATCH",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      const res = await fetch(`http://localhost:8080/api/complaints/${id}/toggle-escalation`, {
+        method: "PATCH",
+        headers
+      });
 
       if (!res.ok) throw new Error("Failed to toggle escalation");
 
       const updated = await res.json();
       setComplaint(updated);
-      alert(
-        updated.escalated
-          ? "✓ Complaint escalated to higher authorities"
-          : "✓ Escalation removed (now showing lower authority)"
-      );
     } catch (e) {
       alert(`Error: ${e.message}`);
     } finally {
@@ -77,33 +73,28 @@ export default function AdminComplaints() {
   };
 
   const handleStatusUpdate = async () => {
-    if (!complaint) return;
-
+    if (!complaint || !selectedStatus) return;
     try {
       setActionLoading(true);
       const token = localStorage.getItem("emysore_token");
+      const headers = {
+        "Content-Type": "application/json",
+        ...(token && { "Authorization": `Bearer ${token}` })
+      };
 
-      const res = await fetch(
-        `http://localhost:8080/api/complaints/${id}/status`,
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            status: selectedStatus,
-            remarks: remarks,
-          }),
-        }
-      );
+      const res = await fetch(`http://localhost:8080/api/complaints/${id}/status`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ status: selectedStatus, remarks })
+      });
 
       if (!res.ok) throw new Error("Failed to update status");
 
       const updated = await res.json();
       setComplaint(updated);
       setRemarks("");
-      alert("✓ Status updated successfully");
+      setSelectedStatus(updated.status);
+
     } catch (e) {
       alert(`Error: ${e.message}`);
     } finally {
@@ -112,40 +103,53 @@ export default function AdminComplaints() {
   };
 
   const getStatusColor = (status) => {
-    switch (status) {
-      case "PENDING":
-      case "OPEN":
-        return "#FF9500";
-      case "IN_PROGRESS":
-        return "#0A84FF";
-      case "RESOLVED":
-        return "#34C759";
-      case "CLOSED":
-        return "#8E44AD";
-      default:
-        return "#8E8E93";
-    }
+    const colors = {
+      OPEN: "#f97316",
+      PENDING: "#f97316",
+      IN_PROGRESS: "#0ea5e9",
+      RESOLVED: "#22c55e",
+      CLOSED: "#8b5cf6"
+    };
+    return colors[status] || "#6b7280";
   };
 
-  const getCategoryBg = (category) => {
-    const colors = {
-      Infrastructure: "#007AFF",
-      Water: "#5AC8FA",
-      Roads: "#FFA500",
-      Lighting: "#FFD700",
-      Sanitation: "#50C878",
-      Safety: "#FF6B6B",
-      Other: "#A9A9A9",
+  const getSentimentEmoji = (sentiment) => {
+    const sentiments = {
+      POSITIVE: "😊",
+      NEUTRAL: "😐",
+      NEGATIVE: "😟",
+      ANGRY: "😠",
+      FRUSTRATED: "😤",
+      URGENT: "🚨"
     };
-    return colors[category] || "#A9A9A9";
+    return sentiments[sentiment?.toUpperCase()] || "🤔";
+  };
+
+  const getSentimentColor = (sentiment) => {
+    const colors = {
+      POSITIVE: "#22c55e",
+      NEUTRAL: "#94a3b8",
+      NEGATIVE: "#f97316",
+      ANGRY: "#ef4444",
+      FRUSTRATED: "#f59e0b",
+      URGENT: "#dc2626"
+    };
+    return colors[sentiment?.toUpperCase()] || "#6b7280";
+  };
+
+  const parseAuthorityPath = (path) => {
+    if (!path) return [];
+    return path.split("->").map(dept => dept.trim());
   };
 
   if (loading) {
     return (
-      <div className="admin-detail-container">
-        <div className="loading-spinner">
-          <div className="spinner"></div>
-          <p>Loading complaint details...</p>
+      <div className="admin-detail-bg">
+        <div className="admin-detail-inner">
+          <div className="detail-loading">
+            <div className="spinner-lg"></div>
+            <p>Loading complaint details...</p>
+          </div>
         </div>
       </div>
     );
@@ -153,235 +157,278 @@ export default function AdminComplaints() {
 
   if (error || !complaint) {
     return (
-      <div className="admin-detail-container">
-        <button
-          onClick={() => navigate("/admin/dashboard")}
-          className="back-btn"
-        >
-          ← Back
-        </button>
-        <div className="error-box">
-          <p>❌ {error || "Complaint not found"}</p>
+      <div className="admin-detail-bg">
+        <div className="admin-detail-inner">
+          <button className="detail-back" onClick={() => navigate("/admin/dashboard")}>
+            ← Back to dashboard
+          </button>
+          <div className="detail-error">
+            ❌ {error || "Complaint not found"}
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="admin-detail-container">
-      <div className="detail-header">
-        <button
-          onClick={() => navigate("/admin/dashboard")}
-          className="back-btn"
-        >
-          ← Back to Dashboard
+    <div className="admin-detail-bg">
+      <div className="admin-detail-inner">
+        <button className="detail-back" onClick={() => navigate("/admin/dashboard")}>
+          ← Back to dashboard
         </button>
-        <h1>Complaint Details</h1>
-        <p className="complaint-id">ID: #{complaint.id}</p>
-      </div>
 
-      <div className="detail-content">
-        {/* LEFT PANEL */}
-        <div className="detail-left-panel">
-          <section className="detail-section">
-            <h2 className="section-title">Complaint Information</h2>
+        <header className="detail-header">
+          <h1>Complaint #{complaint.id}</h1>
+          <p>{complaint.title}</p>
+        </header>
 
-            <div className="info-group">
-              <label>Title</label>
-              <div className="info-value large-text">{complaint.title}</div>
+        <div className="detail-grid">
+          
+          {/* 👈 Left Card - Full Complaint Information */}
+          <section className="detail-card">
+            <h2>Complaint Information</h2>
+
+            <div className="detail-group">
+              <span className="detail-label">Category</span>
+              <span className="detail-value">{complaint.category}</span>
             </div>
 
-            <div className="info-row">
-              <div className="info-group">
-                <label>Category</label>
-                <div
-                  className="info-value badge"
-                  style={{ backgroundColor: getCategoryBg(complaint.category) }}
-                >
-                  {complaint.category}
-                </div>
-              </div>
-
-              <div className="info-group">
-                <label>Location</label>
-                <div className="info-value">📍 {complaint.location}</div>
-              </div>
+            <div className="detail-group">
+              <span className="detail-label">Urgency</span>
+              <span className="detail-value">{complaint.urgency}</span>
             </div>
 
-            <div className="info-group">
-              <label>Description</label>
-              <div className="info-value description-box">
-                {complaint.description}
-              </div>
+            <div className="detail-group">
+              <span className="detail-label">Assigned Department</span>
+              <span className="detail-value">{complaint.assignedDept || "Not assigned"}</span>
+            </div>
+
+            <div className="detail-group">
+              <span className="detail-label">Location</span>
+              <span className="detail-value">{complaint.location}</span>
+            </div>
+
+            <div className="detail-group">
+              <span className="detail-label">Description</span>
+              <p className="detail-desc">{complaint.description}</p>
             </div>
 
             {complaint.imageUrl && (
-              <div className="info-group">
-                <label>Attached Image</label>
-                <img
-                  src={complaint.imageUrl}
-                  alt="complaint"
-                  className="complaint-image"
-                />
+              <div className="detail-group">
+                <span className="detail-label">Image</span>
+                <img src={complaint.imageUrl} alt="Complaint" className="detail-image" />
               </div>
             )}
 
-            <div className="info-row">
-              <div className="info-group">
-                <label>Created</label>
-                <div className="info-value">
-                  📅 {new Date(complaint.createdAt).toLocaleString()}
-                </div>
-              </div>
-
-              <div className="info-group">
-                <label>Updated</label>
-                <div className="info-value">
-                  {new Date(complaint.updatedAt).toLocaleString()}
-                </div>
-              </div>
-            </div>
-
-            <div className="info-group">
-              <label>Submitted by</label>
-              <div className="info-value">👤 User #{complaint.userId}</div>
-            </div>
-          </section>
-
-          {/* AI ANALYSIS */}
-          <section className="detail-section">
-            <h2 className="section-title">AI Analysis</h2>
-
-            {complaint.sentiment && (
-              <div className="info-group">
-                <label>Sentiment</label>
-                <div className="info-value">{complaint.sentiment}</div>
-              </div>
-            )}
-
-            {complaint.confidenceScore !== null && (
-              <div className="info-group">
-                <label>Confidence Score</label>
-                <div className="progress-bar">
-                  <div
-                    className="progress-fill"
-                    style={{
-                      width: `${(complaint.confidenceScore || 0) * 100}%`,
-                    }}
-                  ></div>
-                </div>
-                <span className="confidence-text">
-                  {(complaint.confidenceScore * 100).toFixed(0)}%
+            <div className="detail-group-row">
+              <div className="detail-group">
+                <span className="detail-label">Created</span>
+                <span className="detail-value">
+                  {complaint.createdAt && new Date(complaint.createdAt).toLocaleString()}
                 </span>
               </div>
-            )}
-
-            {complaint.remarks && (
-              <div className="info-group">
-                <label>Admin Remarks</label>
-                <div className="info-value remarks-box">
-                  {complaint.remarks}
-                </div>
-              </div>
-            )}
-          </section>
-        </div>
-
-        {/* RIGHT PANEL */}
-        <div className="detail-right-panel">
-          {/* STATUS */}
-          <section className="action-section">
-            <h3 className="section-title">Status Management</h3>
-
-            <div className="current-status">
-              <label>Current Status</label>
-              <div
-                className="status-badge large"
-                style={{ backgroundColor: getStatusColor(complaint.status) }}
-              >
-                {complaint.status}
+              <div className="detail-group">
+                <span className="detail-label">Updated</span>
+                <span className="detail-value">
+                  {complaint.updatedAt && new Date(complaint.updatedAt).toLocaleString()}
+                </span>
               </div>
             </div>
 
-            <div className="form-group">
-              <label>Update Status</label>
+            <div className="detail-group">
+              <span className="detail-label">Deadline</span>
+              <span className="detail-value">
+                {complaint.deadline ? new Date(complaint.deadline).toLocaleString() : "No deadline set"}
+              </span>
+            </div>
+
+            <div className="detail-group">
+              <span className="detail-label">User</span>
+              <span className="detail-value">User #{complaint.userId}</span>
+            </div>
+
+            {complaint.autoResponse && (
+              <div className="detail-group">
+                <span className="detail-label">AI Auto Response</span>
+                <p className="detail-desc">{complaint.autoResponse}</p>
+              </div>
+            )}
+          </section>
+
+          {/* 👉 Right Card - Admin Actions */}
+          <section className="detail-card">
+            <h2>Admin Actions</h2>
+
+            <div className="detail-group">
+              <span className="detail-label">Current Status</span>
+              <span className="detail-status" 
+                style={{ backgroundColor: getStatusColor(complaint.status) }}>
+                {complaint.status?.toUpperCase().replace(/_/g, " ")}
+              </span>
+            </div>
+
+            <div className="detail-group">
+              <span className="detail-label">Update Status</span>
               <select
+                className="detail-select"
                 value={selectedStatus}
                 onChange={(e) => setSelectedStatus(e.target.value)}
-                className="status-select"
               >
-                <option value="PENDING">Pending</option>
-                <option value="OPEN">Open</option>
-                <option value="IN_PROGRESS">In Progress</option>
-                <option value="RESOLVED">Resolved</option>
-                <option value="CLOSED">Closed</option>
+                {statusOptions.map(s => (
+                  <option key={s} value={s}>{s.replace(/_/g, " ")}</option>
+                ))}
               </select>
             </div>
 
-            <div className="form-group">
-              <label>Add Remarks</label>
-              <textarea
+            <div className="detail-group">
+              <span className="detail-label">Admin Remarks</span>
+              <textarea 
+                className="detail-textarea"
                 value={remarks}
                 onChange={(e) => setRemarks(e.target.value)}
-                placeholder="Add notes..."
-                className="remarks-input"
-                rows="4"
-              />
+                placeholder="Add admin notes about actions taken..."
+                disabled={actionLoading}
+              ></textarea>
             </div>
 
             <button
+              className="detail-action-btn primary"
               onClick={handleStatusUpdate}
-              disabled={actionLoading}
-              className="btn btn-primary"
+              disabled={actionLoading || selectedStatus === complaint.status}
             >
-              {actionLoading ? "Updating..." : "Update Status"}
+              {actionLoading ? (
+                <>
+                  <span className="spinner-sm"></span>
+                  Updating...
+                </>
+              ) : "Update Status"}
+            </button>
+
+            <div className="detail-group">
+              <span className="detail-label">Escalation Status</span>
+              <span className="detail-value escalated-status">
+                {complaint.escalated ? "⚡ ESCALATED" : "Not escalated"}
+              </span>
+            </div>
+
+            <button
+              className="detail-action-btn secondary"
+              onClick={handleToggleEscalation}
+              disabled={actionLoading}
+            >
+              {actionLoading ? (
+                <>
+                  <span className="spinner-sm"></span>
+                  Processing...
+                </>
+              ) : complaint.escalated ? "Remove Escalation" : "Escalate Complaint"}
             </button>
           </section>
 
-          {/* ESCALATION TOGGLE */}
-          <section className="action-section">
-            <h3 className="section-title">Escalation</h3>
+          {/* 🔥 Extra Card - AI Insights */}
+          <section className="detail-card">
+            <h2>🤖 AI Insights & Priority</h2>
 
-            <div className="escalation-status">
-              <div
-                className={`escalation-indicator ${
-                  complaint.escalated ? "escalated" : ""
-                }`}
-              >
-                <span className="status-dot"></span>
-                <span>
-                  {complaint.escalated
-                    ? "⚠️ Escalated to Higher Authority"
-                    : "Normal Priority (Lower Authority)"}
+            {/* Authority Path Visualization */}
+            {complaint.authorityPath && (
+              <div className="detail-group">
+                <span className="detail-label">📍 Complaint Registration Path</span>
+                <div className="authority-path-container">
+                  <div className="authority-path-flow">
+                    {parseAuthorityPath(complaint.authorityPath).map((dept, idx, arr) => (
+                      <React.Fragment key={idx}>
+                        <div className={`path-node ${idx === arr.length - 1 ? 'active' : ''}`}>
+                          {dept}
+                        </div>
+                        {idx < arr.length - 1 && (
+                          <span className="path-arrow">→</span>
+                        )}
+                      </React.Fragment>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Sentiment Display with Emoji */}
+            {complaint.sentiment && (
+              <div className="detail-group">
+                <div className="sentiment-display">
+                  <div className="sentiment-emoji">
+                    {getSentimentEmoji(complaint.sentiment)}
+                  </div>
+                  <div className="sentiment-text">
+                    <span className="detail-label">Detected Sentiment</span>
+                    <span 
+                      className="sentiment-value"
+                      style={{ color: getSentimentColor(complaint.sentiment) }}
+                    >
+                      {complaint.sentiment}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Confidence Meter */}
+            {complaint.confidenceScore != null && (
+              <div className="detail-group">
+                <div className="confidence-meter-container">
+                  <div className="confidence-header">
+                    <span className="detail-label">AI Confidence Level</span>
+                    <span className="confidence-percentage">
+                      {(complaint.confidenceScore * 100).toFixed(1)}%
+                    </span>
+                  </div>
+                  <div className="confidence-bar-wrapper">
+                    <div 
+                      className="confidence-bar"
+                      style={{ width: `${complaint.confidenceScore * 100}%` }}
+                    ></div>
+                  </div>
+                  <div className="confidence-markers">
+                    <span>0%</span>
+                    <span>25%</span>
+                    <span>50%</span>
+                    <span>75%</span>
+                    <span>100%</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Priority Score with Badge */}
+            <div className="detail-group">
+              <span className="detail-label">Priority Score</span>
+              <div style={{ textAlign: 'center', margin: '12px 0' }}>
+                <span className="priority-badge">
+                  🎯 {complaint.priorityScore != null ? complaint.priorityScore.toFixed(2) : "—"}
                 </span>
               </div>
             </div>
 
-            <button
-              onClick={handleToggleEscalation}
-              disabled={actionLoading}
-              className="btn btn-danger"
-            >
-              {complaint.escalated ? "⬇ De-escalate" : "⚡ Escalate"}
-            </button>
-          </section>
+            {/* Escalation Recommendation */}
+            {complaint.shouldEscalate && (
+              <div className="escalation-recommendation">
+                <div className="escalation-icon">⚠️</div>
+                <div className="escalation-text">
+                  <strong>Escalation Recommended</strong>
+                  <br />
+                  This complaint requires immediate attention from higher authorities.
+                </div>
+              </div>
+            )}
 
-          {/* METADATA + AUTHORITY PATH */}
-          <section className="action-section">
-            <h3 className="section-title">Authority</h3>
-
-            {complaint.authorityPath && (
-              <div
-                className="metadata-item"
-                style={{ whiteSpace: "pre-line", textAlign: "left" }}
-              >
-                <label>
-                  {complaint.escalated ? "Higher Authority" : "Lower Authority"}
-                </label>
-                <div className="metadata-value">{complaint.authorityPath}</div>
+            {!complaint.shouldEscalate && (
+              <div className="detail-group">
+                <span className="detail-label">Escalation Status</span>
+                <span className="detail-value" style={{ color: '#22c55e' }}>
+                  ✅ No escalation required
+                </span>
               </div>
             )}
           </section>
+
         </div>
       </div>
     </div>
